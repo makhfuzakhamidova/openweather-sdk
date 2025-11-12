@@ -36,19 +36,20 @@ It supports API key authentication, data caching, and both synchronous and backg
 ## 🧩 Architecture
 
 ```mermaid
-flowchart TD
-    A[WeatherSdk (Facade)] -->|uses| B[OpenWeatherClient (HTTP)]
-    A --> C[WeatherCache (InMemoryCache)]
-    A --> D[WeatherPoller]
-    B --> E[(OpenWeather API)]
-    D --> B
-    D --> C
-    subgraph SDK
-      A
-      B
-      C
-      D
-    end
+graph TD
+  A[WeatherSdk (facade)] --> B[OpenWeatherClient (HTTP)]
+  A --> C[WeatherCache (InMemoryCache)]
+  A --> D[WeatherPoller]
+  B --> E[(OpenWeather API)]
+  D --> B
+  D --> C
+
+  subgraph SDK
+    A
+    B
+    C
+    D
+  end
 ```
 
 ### Main Components
@@ -94,7 +95,41 @@ weather.units=metric
 weather.lang=en
 ```
 
+# ⚙️ Optional parameters (advanced)
+
+This section lists all **advanced configuration options** supported by  
+`ConfigLoader` and `WeatherConfig`.  
+All parameters are **optional** — only `weather.api.key` and `weather.mode` are required.
+
 ---
+
+| Property | Default | Description |
+|-----------|----------|-------------|
+| `weather.api.key` | — | Your OpenWeather API key. |
+| `weather.mode` | `ON_DEMAND` | SDK mode: `ON_DEMAND` — requests only on demand; `POLLING` — background refresh. |
+| `weather.units` | `standard` | Measurement units (`standard`, `metric`, `imperial`). |
+| `weather.lang` | `en` | Response language (`en`, `ru`, `de`, `fr`, etc.). |
+| `weather.ttl` | `PT10M` | Cache lifetime (ISO-8601 duration, e.g. `PT10M` = 10 minutes). |
+| `weather.maxCities` | `10` | Maximum number of cached cities (LRU eviction). |
+| `weather.pollingInterval` | `PT60S` | Polling period for background updates (applies in POLLING mode). |
+| `poller.freshSkipWindow` | `PT30S` | Interval during which recently updated cities are skipped by the poller. |
+| `poller.backoffInitial` | `PT5S` | Initial backoff delay after transient poller errors. |
+| `poller.backoffMax` | `PT5M` | Maximum backoff delay between poll attempts. |
+| `poller.backoffMultiplier` | `2.0` | Exponential multiplier for poller backoff intervals. |
+| `network.requestTimeout` | `PT15S` | Timeout for HTTP requests. |
+| `network.maxRetries` | `2` | Maximum number of retry attempts for failed requests. |
+| `network.backoffInitial` | `PT0.2S` | Initial delay before retrying failed network calls. |
+| `network.backoffMax` | `PT2S` | Maximum retry delay for exponential backoff. |
+| `network.backoffMultiplier` | `2.0` | Growth factor for network backoff. |
+| `network.backoffJitter` | `true` | Adds random jitter to backoff to avoid request bursts. |
+| `network.userAgent` | `OpenWeather-SDK/1.0 (+https://example.com)` | Custom HTTP User-Agent header. |
+| `geocode.countryCode` | — | Optional filter for geocoding by country code (e.g. `US`, `RU`). |
+| `geocode.limit` | `1` | Maximum number of geocoding results; SDK uses the first one. |
+
+---
+
+💡 *All durations can be written in [ISO-8601](https://en.wikipedia.org/wiki/ISO_8601#Durations) format — e.g. `PT10M` for 10 minutes or `PT30S` for 30 seconds.*
+
 
 ## 🔄 Modes of Operation
 
