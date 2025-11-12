@@ -29,10 +29,6 @@ public final class WeatherConfig {
     private final NetworkPolicy network;
     private final PollerPolicy poller;
 
-    // === Geocoding (опционально) ===
-    private final String geocodeCountryCode; // например "RU", "NL"
-    private final int geocodeLimit;          // 0/1 — старое поведение: берём первый
-
     // DI hook
     private final Supplier<OpenWeatherClient> clientFactory;
 
@@ -99,10 +95,6 @@ public final class WeatherConfig {
                 b.pollerBackoffMultiplier, b.pollerThreadFactory
         );
 
-        // Geocoding
-        this.geocodeCountryCode = b.geocodeCountryCode;
-        this.geocodeLimit = b.geocodeLimit;
-
         this.clientFactory = b.clientFactory;
     }
 
@@ -136,10 +128,6 @@ public final class WeatherConfig {
     public Duration pollerBackoffMax() { return poller.backoffMax(); }
     public double pollerBackoffMultiplier() { return poller.backoffMultiplier(); }
     public java.util.concurrent.ThreadFactory pollerThreadFactory() { return poller.threadFactory(); }
-
-    // — геокодинг
-    public String geocodeCountryCode() { return geocodeCountryCode; }
-    public int geocodeLimit() { return geocodeLimit; }
 
     public Supplier<OpenWeatherClient> clientFactory() { return clientFactory; }
 
@@ -177,10 +165,6 @@ public final class WeatherConfig {
         private double pollerBackoffMultiplier = 2.0;
         private java.util.concurrent.ThreadFactory pollerThreadFactory = null;
 
-        // geocoding
-        private String geocodeCountryCode = null;
-        private int geocodeLimit = 1; // 1 — поведение «берём первый», 0/1 одинаково трактуем в клиенте
-
         // DI
         private Supplier<OpenWeatherClient> clientFactory = null;
 
@@ -216,10 +200,6 @@ public final class WeatherConfig {
         public Builder pollerBackoffMultiplier(double m){ this.pollerBackoffMultiplier = m; return this; }
         /** Прокинуть фабрику потоков для поллера (например, новый PollerThreadFactory(\"openweather-poller\")). */
         public Builder pollerThreadFactory(java.util.concurrent.ThreadFactory tf){ this.pollerThreadFactory = tf; return this; }
-
-        // geocoding
-        public Builder geocodeCountryCode(String cc){ this.geocodeCountryCode = cc; return this; }
-        public Builder geocodeLimit(int limit){ this.geocodeLimit = limit; return this; }
 
         // DI
         public Builder clientFactory(Supplier<OpenWeatherClient> supplier) { this.clientFactory = supplier; return this; }

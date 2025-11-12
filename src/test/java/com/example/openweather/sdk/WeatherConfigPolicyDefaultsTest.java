@@ -27,12 +27,4 @@ class WeatherConfigPolicyDefaultsTest {
         var cfg = WeatherConfig.builder("K", WeatherMode.POLLING).build();
         assertNull(cfg.pollerThreadFactory());
     }
-
-    /** Дефолты геокодинга: limit=1, countryCode=null. */
-    @Test
-    void geocodingDefaults() {
-        var cfg = WeatherConfig.builder("K", WeatherMode.ON_DEMAND).build();
-        assertEquals(1, cfg.geocodeLimit());
-        assertNull(cfg.geocodeCountryCode());
-    }
 }

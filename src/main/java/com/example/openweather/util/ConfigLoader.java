@@ -1,15 +1,17 @@
 package com.example.openweather.util;
 
-import com.example.openweather.sdk.*;
+import com.example.openweather.sdk.WeatherConfig;
+import com.example.openweather.sdk.WeatherMode;
+import com.example.openweather.sdk.WeatherUnits;
 
 import java.io.InputStream;
 import java.time.Duration;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.Properties;
 
 /**
- * Загрузчик конфигурации из application.properties и построитель WeatherConfig.
+ * Загрузка application.properties и построение WeatherConfig.
+ * Поддерживает инлайн-комментарии вида:  key=value   # комментарий
  */
 public final class ConfigLoader {
 
@@ -18,12 +20,10 @@ public final class ConfigLoader {
     static {
         try (InputStream is = ConfigLoader.class.getClassLoader()
                 .getResourceAsStream("application.properties")) {
-
             if (is == null) {
-                throw new RuntimeException("application.properties not found in classpath");
+                throw new IllegalStateException("application.properties not found in classpath");
             }
             props.load(is);
-
         } catch (Exception e) {
             throw new RuntimeException("Failed to load application.properties", e);
         }
@@ -31,58 +31,123 @@ public final class ConfigLoader {
 
     private ConfigLoader() {}
 
+    /** Возвращает «сырое» значение из properties (без очистки). */
     public static String get(String key) {
         return props.getProperty(key);
     }
 
+    /** Собирает WeatherConfig из properties. */
     public static WeatherConfig buildConfig() {
-        String apiKey = require("weather.api.key");
+        // === Обязательные поля ===
+        String apiKey = requireClean("weather.api.key");
 
-        // аккуратно разбираем режим, игнорируя инлайн-комментарии
-        String modeRaw = readClean("weather.mode", "ON_DEMAND");
-        WeatherMode mode = WeatherMode.valueOf(modeRaw.toUpperCase(Locale.ROOT));
+        String modeRaw = readClean("weather.mode", "ON_DEMAND")
+                .toUpperCase(Locale.ROOT);
+        WeatherMode mode = WeatherMode.valueOf(modeRaw);
 
-        // units/lang
-        String unitsRaw = readClean("weather.units", "standard");
+        // === Units / Lang ===
+        String unitsRaw = readClean("weather.units", "standard").toLowerCase(Locale.ROOT);
         WeatherUnits units = WeatherUnits.fromString(unitsRaw);
-
         String lang = readClean("weather.lang", "en");
 
-        // числа
-        int maxCities = Integer.parseInt(readClean("weather.max.cities", "10"));
-        long ttlMin = Long.parseLong(readClean("weather.ttl.minutes", "10"));
-        long pollSec = Long.parseLong(readClean("weather.polling.interval.seconds", "60"));
+        // === Кэш ===
+        Duration ttl = readDuration("weather.ttl", "PT10M");
+        int maxCities = readInt("weather.maxCities", 10);
 
+        // === Поллер ===
+        Duration pollingInterval = readDuration("weather.pollingInterval", "PT60S");
+        Duration freshSkipWindow = readDuration("poller.freshSkipWindow", "PT30S");
+        Duration pollerBackoffInitial = readDuration("poller.backoffInitial", "PT5S");
+        Duration pollerBackoffMax = readDuration("poller.backoffMax", "PT5M");
+        double pollerBackoffMultiplier = readDouble("poller.backoffMultiplier", 2.0);
+
+        // === Сеть / ретраи ===
+        Duration requestTimeout = readDuration("network.requestTimeout", "PT15S");
+        int maxRetries = readInt("network.maxRetries", 2);
+        Duration netBackoffInitial = readDuration("network.backoffInitial", "PT0.2S");
+        Duration netBackoffMax = readDuration("network.backoffMax", "PT2S");
+        double netBackoffMultiplier = readDouble("network.backoffMultiplier", 2.0);
+        boolean netBackoffJitter = readBool("network.backoffJitter", true);
+        String userAgent = readClean("network.userAgent", "OpenWeather-SDK/1.0 (+https://example.com)");
+
+        // Сборка конфигурации
         return WeatherConfig.builder(apiKey, mode)
+                // core
+                .ttl(ttl)
+                .maxCities(maxCities)
+                .pollingInterval(pollingInterval)
+                // units/lang
                 .units(units)
                 .lang(lang)
-                .ttl(Duration.ofMinutes(ttlMin))
-                .maxCities(maxCities)
-                .pollingInterval(Duration.ofSeconds(pollSec))
+                // network
+                .requestTimeout(requestTimeout)
+                .maxRetries(maxRetries)
+                .backoffInitial(netBackoffInitial)
+                .backoffMax(netBackoffMax)
+                .backoffMultiplier(netBackoffMultiplier)
+                .backoffJitter(netBackoffJitter)
+                .userAgent(userAgent)
+                // poller tuning
+                .pollerFreshSkipWindow(freshSkipWindow)
+                .pollerBackoffInitial(pollerBackoffInitial)
+                .pollerBackoffMax(pollerBackoffMax)
+                .pollerBackoffMultiplier(pollerBackoffMultiplier)
                 .build();
     }
 
-    /** Читает свойство, убирая инлайн-комментарии ('#' или ';') и лишние пробелы. */
-    private static String readClean(String key, String def) {
-        String v = props.getProperty(key, def);
-        if (v == null) return def;
-        v = stripInlineComments(v);
-        return v.trim();
+    /* ================= helpers ================= */
+
+    /** Берёт значение и обрезает инлайн-комментарии (# ...), trim. Если нет — возвращает defaultVal. */
+    private static String readClean(String key, String defaultVal) {
+        String raw = props.getProperty(key);
+        if (raw == null) return defaultVal;
+        return stripInlineComment(raw).trim();
     }
 
-    private static String stripInlineComments(String s) {
-        int i = s.indexOf('#');
-        if (i >= 0) s = s.substring(0, i);
-        i = s.indexOf(';');
-        if (i >= 0) s = s.substring(0, i);
-        return s;
-    }
-
-    private static String require(String key) {
-        String val = props.getProperty(key);
-        if (val == null || stripInlineComments(val).trim().isEmpty()) {
+    /** То же, но кидает IAE, если ключ отсутствует/пустой. */
+    private static String requireClean(String key) {
+        String v = readClean(key, null);
+        if (v == null || v.isBlank()) {
             throw new IllegalArgumentException("Missing required property: " + key);
         }
-        return stripInlineComments(val).trim();
+        return v;
+    }
+
+    private static Duration readDuration(String key, String defIso8601) {
+        String s = readClean(key, defIso8601);
+        try {
+            return Duration.parse(s);
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Invalid duration for '" + key + "': " + s, e);
+        }
+    }
+
+    private static int readInt(String key, int defVal) {
+        String s = readClean(key, String.valueOf(defVal));
+        try {
+            return Integer.parseInt(s);
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Invalid int for '" + key + "': " + s, e);
+        }
+    }
+
+    private static double readDouble(String key, double defVal) {
+        String s = readClean(key, String.valueOf(defVal));
+        try {
+            return Double.parseDouble(s);
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Invalid double for '" + key + "': " + s, e);
+        }
+    }
+
+    private static boolean readBool(String key, boolean defVal) {
+        String s = readClean(key, String.valueOf(defVal));
+        return Boolean.parseBoolean(s);
+    }
+
+    /** Удаляет инлайн-комментарий, начинающийся с символа '#'. */
+    private static String stripInlineComment(String raw) {
+        int hash = raw.indexOf('#');
+        return (hash >= 0) ? raw.substring(0, hash) : raw;
     }
 }

@@ -29,29 +29,11 @@ It supports API key authentication, data caching, and both synchronous and backg
 - 🔁 **Retry & backoff** with exponential delay and optional jitter  
 - 🧾 **Structured JSON response** matching OpenWeather format  
 - 🪵 **SLF4J logging**  
-- 🧪 **Comprehensive test suite** (JaCoCo 80 % lines / 66 % branches)
+- 🧪 **Comprehensive test suite** (JaCoCo 78 % lines / 66 % branches)
 
 ---
 
 ## 🧩 Architecture
-
-```mermaid
-graph TD
-  A[WeatherSdk (facade)] --> B[OpenWeatherClient (HTTP)]
-  A --> C[WeatherCache (InMemoryCache)]
-  A --> D[WeatherPoller]
-  B --> E[(OpenWeather API)]
-  D --> B
-  D --> C
-
-  subgraph SDK
-    A
-    B
-    C
-    D
-  end
-```
-
 ### Main Components
 
 | Component | Responsibility |
@@ -95,7 +77,7 @@ weather.units=metric
 weather.lang=en
 ```
 
-# ⚙️ Optional parameters (advanced)
+## ⚙️ Optional parameters (advanced)
 
 This section lists all **advanced configuration options** supported by  
 `ConfigLoader` and `WeatherConfig`.  
@@ -123,8 +105,6 @@ All parameters are **optional** — only `weather.api.key` and `weather.mode` ar
 | `network.backoffMultiplier` | `2.0` | Growth factor for network backoff. |
 | `network.backoffJitter` | `true` | Adds random jitter to backoff to avoid request bursts. |
 | `network.userAgent` | `OpenWeather-SDK/1.0 (+https://example.com)` | Custom HTTP User-Agent header. |
-| `geocode.countryCode` | — | Optional filter for geocoding by country code (e.g. `US`, `RU`). |
-| `geocode.limit` | `1` | Maximum number of geocoding results; SDK uses the first one. |
 
 ---
 
@@ -214,7 +194,7 @@ All SDK errors are wrapped in `WeatherSdkException`, including:
 
 - Framework — **JUnit 5**  
 - Local HTTP stub server (`HttpServer`) — no real API calls  
-- **JaCoCo coverage:** 80 % lines / 66 % branches  
+- **JaCoCo coverage:** 78 % lines / 66 % branches  
 
 **Covered scenarios**
 
